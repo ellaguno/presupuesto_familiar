@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Presupuesto Familiar</title>
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <header class="cabecera" id="cabecera">
+    <div class="cabecera-titulo">
+      <span class="logo" aria-hidden="true">💰</span>
+      <div>
+        <h1 id="titulo-familia">Presupuesto Familiar</h1>
+        <span class="subtitulo">Presupuesto y control de gastos</span>
+      </div>
+    </div>
+    <div class="cabecera-derecha">
+      <label class="selector-mes-envoltura">
+        <span class="visualmente-oculto">Mes</span>
+        <input type="month" id="selector-mes" title="Mes a consultar">
+      </label>
+      <button id="btn-perfil" class="chip-perfil" title="Cambiar de perfil"></button>
+    </div>
+  </header>
+
+  <nav class="pestanas" id="pestanas" aria-label="Secciones">
+    <button data-vista="inicio" class="activa">Resumen</button>
+    <button data-vista="movimientos">Movimientos</button>
+    <button data-vista="presupuesto">Presupuesto</button>
+    <button data-vista="familia">Familia</button>
+    <button data-vista="config">Configuración</button>
+  </nav>
+
+  <main id="contenido"></main>
+
+  <div id="viz-tooltip" role="status" hidden></div>
+
+  <script src="js/lib/xlsx.full.min.js"></script>
+  <script src="js/datos.js"></script>
+  <script src="js/excel.js"></script>
+  <script src="js/graficas.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
