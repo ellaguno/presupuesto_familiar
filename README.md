@@ -27,10 +27,19 @@ registrados a su nombre.
 
 ## Datos
 
-Todo se guarda en `localStorage` del navegador. Para respaldar o mover los
-datos entre dispositivos usa Exportar/Importar (JSON o Excel) en Configuración.
-El Excel exportado trae hojas de Movimientos, Presupuestos, Categorías y
-Miembros, y puede editarse en Excel antes de volver a importarlo.
+Por omisión todo se guarda en `localStorage` del navegador. Además, en
+**Configuración → Archivo de datos (SQLite)** puedes conectar un archivo
+`presupuesto.db` (SQLite real, vía sql.js/WebAssembly y la File System Access
+API) en la carpeta que elijas — por ejemplo esta misma, para que un servicio
+como MEGA lo sincronice entre máquinas. Con el archivo conectado, cada cambio
+se escribe ahí automáticamente y al abrir la app el archivo manda sobre la
+copia del navegador. Requiere Chrome o Edge; en otros navegadores la app
+funciona igual con `localStorage`.
+
+Para respaldar o mover los datos también están Exportar/Importar (JSON o
+Excel) en Configuración. El Excel exportado trae hojas de Movimientos,
+Presupuestos, Categorías y Miembros, y puede editarse en Excel antes de
+volver a importarlo.
 
 ## Estructura
 
@@ -41,5 +50,6 @@ js/datos.js         Modelo de datos y persistencia
 js/app.js           Lógica de la interfaz
 js/graficas.js      Gráficas SVG sin dependencias
 js/excel.js         Exportar/importar .xlsx
-js/lib/             SheetJS (única librería, incluida localmente)
+js/basedatos.js     Archivo SQLite (sql.js + File System Access)
+js/lib/             SheetJS y sql.js (incluidas localmente)
 ```

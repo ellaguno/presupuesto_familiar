@@ -45,7 +45,12 @@
     return new Date(a, m - 1, d).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
   }
 
-  function guardarYRender() { Datos.guardar(estado); render(); }
+  // Guarda en localStorage (espejo) y, si hay archivo SQLite conectado, también ahí.
+  function persistir() {
+    Datos.guardar(estado);
+    if (BaseDatos.estado() === 'conectado') BaseDatos.sincronizar(estado);
+  }
+  function guardarYRender() { persistir(); render(); }
 
   // Color estable por entidad: los primeros 8 miembros/categorías de gasto
   // reciben un espacio fijo de la paleta; el resto cae en "Otros" (gris).
@@ -99,8 +104,37 @@
       presupuesto: renderPresupuesto, familia: renderFamilia, config: renderConfig,
     };
     (vistas[vista] || renderInicio)();
+    pintarAvisoBD();
     Graficas.activarTooltips(contenido);
     activarConfirmaciones();
+  }
+
+  // Aviso cuando hay un archivo SQLite recordado pero falta re-autorizar el acceso.
+  function pintarAvisoBD() {
+    if (BaseDatos.estado() !== 'requiere-permiso') return;
+    contenido.insertAdjacentHTML('afterbegin', `
+      <div class="tarjeta" style="border-color:var(--estado-alerta)">
+        <div class="acciones">
+          <span>🔒 El archivo <strong>${esc(BaseDatos.nombreArchivo() || 'presupuesto.db')}</strong>
+            está conectado pero el navegador pide confirmar el acceso.</span>
+          <button class="principal" id="btn-autorizar-bd">Autorizar y cargar</button>
+        </div>
+      </div>`);
+    $('#btn-autorizar-bd').addEventListener('click', async () => {
+      if (await BaseDatos.autorizar()) {
+        const deArchivo = await BaseDatos.leer().catch(e => {
+          console.error('No se pudo leer el archivo SQLite:', e);
+          return null;
+        });
+        if (deArchivo) {
+          estado = deArchivo;
+          Datos.guardar(estado);
+        } else {
+          await BaseDatos.escribir(estado); // archivo vacío: se llena con lo actual
+        }
+        render();
+      }
+    });
   }
 
   // Botones destructivos: primer clic "arma" el botón, segundo clic ejecuta.
@@ -632,6 +666,48 @@
      Vista: Configuración
      ========================================================= */
 
+  function tarjetaBD() {
+    const estadoBD = BaseDatos.estado();
+    if (estadoBD === 'sin-soporte') {
+      return `<p class="nota-tenue">Tu navegador no permite guardar en un archivo de la
+        computadora (se necesita Chrome o Edge). Los datos siguen guardados en el navegador
+        y puedes usar los respaldos JSON/Excel.</p>`;
+    }
+    if (estadoBD === 'conectado') {
+      return `
+        <p><span class="aviso-estado bien">✓ Conectado</span> a
+          <strong>${esc(BaseDatos.nombreArchivo())}</strong></p>
+        <p class="nota-tenue">Cada cambio se guarda automáticamente en el archivo SQLite.
+          Si el archivo está en una carpeta sincronizada (como MEGA), tus datos viajan
+          con ella. Puedes abrirlo con cualquier visor de SQLite.</p>
+        <button class="secundario" id="btn-desconectar-bd">Desconectar archivo</button>`;
+    }
+    if (estadoBD === 'requiere-permiso') {
+      return `
+        <p class="nota-tenue">Hay un archivo recordado
+          (<strong>${esc(BaseDatos.nombreArchivo() || 'presupuesto.db')}</strong>) pendiente
+          de autorizar — usa el aviso amarillo de arriba, o desconéctalo aquí.</p>
+        <button class="secundario" id="btn-desconectar-bd">Desconectar archivo</button>`;
+    }
+    return `
+      <p class="nota-tenue">Guarda los datos en un archivo <strong>presupuesto.db</strong>
+        (SQLite) en la carpeta que elijas — por ejemplo la carpeta de la app. Cada cambio
+        se escribe ahí automáticamente, además de la copia del navegador.</p>
+      <div class="acciones">
+        <button class="secundario" id="btn-crear-bd">🆕 Crear archivo…</button>
+        <button class="secundario" id="btn-abrir-bd">📂 Abrir existente…</button>
+      </div>
+      <p class="nota-tenue" style="margin-top:8px">Al abrir un archivo con datos, esos
+        datos reemplazan lo que haya en el navegador.</p>`;
+  }
+
+  function avisoErrorBD(e) {
+    console.error('Error con el archivo SQLite:', e);
+    contenido.insertAdjacentHTML('afterbegin',
+      `<div class="tarjeta" style="border-color:var(--estado-critico)">
+        ⚠ Error con el archivo SQLite: ${esc(e.message)}</div>`);
+  }
+
   function renderConfig() {
     const filasCat = estado.categorias.map(c => {
       const enUso = Datos.categoriaEnUso(estado, c.id);
@@ -689,6 +765,11 @@
             <button class="peligro" data-confirmar id="btn-borrar-todo">Borrar todos los datos</button>
           </div>
         </div>
+
+        <div class="tarjeta">
+          <h2>🗄️ Archivo de datos (SQLite)</h2>
+          ${tarjetaBD()}
+        </div>
       </div>
 
       <div class="tarjeta">
@@ -704,6 +785,36 @@
           <button type="submit" class="secundario">+ Agregar</button>
         </form>
       </div>`;
+
+    const btnCrearBD = $('#btn-crear-bd');
+    if (btnCrearBD) btnCrearBD.addEventListener('click', async () => {
+      try {
+        if (await BaseDatos.crearArchivo(estado)) render();
+      } catch (e) { avisoErrorBD(e); }
+    });
+
+    const btnAbrirBD = $('#btn-abrir-bd');
+    if (btnAbrirBD) btnAbrirBD.addEventListener('click', async () => {
+      try {
+        const res = await BaseDatos.abrirArchivo();
+        if (res.cancelado) return;
+        if (res.estado) {
+          estado = res.estado;      // el archivo tenía datos: el archivo manda
+          Datos.guardarPerfil(null);
+          eligiendoPerfil = false;
+          Datos.guardar(estado);
+        } else {
+          await BaseDatos.escribir(estado); // archivo vacío: se llena con lo actual
+        }
+        render();
+      } catch (e) { avisoErrorBD(e); }
+    });
+
+    const btnDesconectarBD = $('#btn-desconectar-bd');
+    if (btnDesconectarBD) btnDesconectarBD.addEventListener('click', async () => {
+      await BaseDatos.desconectar();
+      render();
+    });
 
     $('#form-general').addEventListener('submit', ev => {
       ev.preventDefault();
@@ -735,8 +846,7 @@
           estado = nuevo;
           Datos.guardarPerfil(null);
           eligiendoPerfil = false;
-          Datos.guardar(estado);
-          render();
+          guardarYRender();
           if (omitidos > 0) {
             console.warn(`Importación de Excel: ${omitidos} renglones omitidos por datos incompletos.`);
           }
@@ -827,5 +937,26 @@
 
   $('#btn-perfil').addEventListener('click', () => { eligiendoPerfil = true; render(); });
 
+  // Arranque: pinta de inmediato con la copia del navegador y, en cuanto
+  // se restaura la conexión con el archivo SQLite, el archivo manda.
   render();
+  (async function conectarArchivo() {
+    try {
+      await BaseDatos.preparar();
+      if (BaseDatos.estado() === 'conectado') {
+        const deArchivo = await BaseDatos.leer();
+        if (deArchivo) {
+          estado = deArchivo;
+          Datos.guardar(estado);
+        } else {
+          await BaseDatos.escribir(estado); // archivo vacío recién creado
+        }
+        render();
+      } else if (BaseDatos.estado() === 'requiere-permiso') {
+        render(); // muestra el aviso para re-autorizar
+      }
+    } catch (e) {
+      console.error('No se pudo cargar el archivo SQLite; se usa la copia local:', e);
+    }
+  })();
 })();
