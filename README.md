@@ -53,3 +53,7 @@ js/excel.js         Exportar/importar .xlsx
 js/basedatos.js     Archivo SQLite (sql.js + File System Access)
 js/lib/             SheetJS y sql.js (incluidas localmente)
 ```
+
+## Apoya este proyecto
+
+☕ Si este proyecto te sirve, puedes apoyarlo: [cómprame un café](https://buymeacoffee.com/ellaguno).
